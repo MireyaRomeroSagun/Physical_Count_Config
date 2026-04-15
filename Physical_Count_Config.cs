@@ -60,11 +60,26 @@ namespace Persal._003_Physical_Counting_2
 
         public Physical_Count_Config(string connectionString)
         {
+            InitializeComponent();
             _connectionString = connectionString ?? "";
             _repoConfig = new PC_ConfigRepository(_connectionString);
             _usuarioActual = ObtenerUsuarioActual();
-            SetupUI();
+            this.MaximizedBounds = Screen.PrimaryScreen.WorkingArea;
+
+            WireEvents();
+
+            StyleGrid(_dgvLista);
+            ConfigurarColumnasLista();
+            ConfigurarGridUbicacion(_dgvAlmacen, true);
+            StyleGrid(_dgvAlmacen);
+            ConfigurarGridUbicacion(_dgvArea, true);
+            StyleGrid(_dgvArea);
+            ConfigurarGridUbicacion(_dgvLocacion, true);
+            StyleGrid(_dgvLocacion);
+            ActualizarEstadoBotonCrear();
+
             this.Load += OnFormLoad;
+            ApplyRoundedRegion(this, 10);
         }
 
         public Physical_Count_Config() : this("") { }
@@ -94,600 +109,80 @@ namespace Persal._003_Physical_Counting_2
             StyleGrid(_dgvLocacionP);
         }
 
-        #endregion
-
-        #region SETUP UI
-
-        private void SetupUI()
+        private void WireEvents()
         {
-            this.Text = "Inventory Schedule";
-            this.Font = new Font("Segoe UI", 9F);
-            this.BackColor = Color.FromArgb(243, 244, 246);
-            this.StartPosition = FormStartPosition.CenterScreen;
-            this.MinimumSize = new Size(1100, 700);
-            this.Size = new Size(1200, 750);
-            this.FormBorderStyle = FormBorderStyle.None;
-            this.MaximizedBounds = Screen.PrimaryScreen.WorkingArea;
-
-            ApplyRoundedRegion(this, 10);
-
-            var pnlRaiz = new Panel { Dock = DockStyle.Fill, BackColor = this.BackColor };
-            this.Controls.Add(pnlRaiz);
-
-            // --- Header ---
-            _pnlHeader = new Panel
-            {
-                Dock = DockStyle.Top,
-                Height = 54,
-                BackColor = Color.FromArgb(31, 41, 55),
-                Padding = new Padding(16, 0, 8, 0)
-            };
-
-            var lblTitulo = new Label
-            {
-                Text = "Settings to schedule an inventory / Ajustes para programar un inventario",
-                ForeColor = Color.White,
-                Font = new Font("Segoe UI", 12F, FontStyle.Bold),
-                Dock = DockStyle.Fill,
-                TextAlign = ContentAlignment.MiddleLeft,
-                AutoSize = false
-            };
-
-            var pnlChromeRight = new FlowLayoutPanel
-            {
-                Dock = DockStyle.Right,
-                Width = 140,
-                FlowDirection = FlowDirection.RightToLeft,
-                WrapContents = false,
-                BackColor = Color.FromArgb(31, 41, 55),
-                Padding = new Padding(0, 12, 0, 0)
-            };
-
-            _btnCerrar = CrearBotonChrome("✕");
-            _btnMaximizar = CrearBotonChrome("□");
-            _btnMinimizar = CrearBotonChrome("—");
-
             _btnCerrar.Click += (s, e) => this.Close();
             _btnMaximizar.Click += (s, e) => AlternarMaximizado();
             _btnMinimizar.Click += (s, e) => this.WindowState = FormWindowState.Minimized;
+            btnDismiss.Click += (s, e) => _pnlAlerta.Visible = false;
 
-            pnlChromeRight.Controls.Add(_btnCerrar);
-            pnlChromeRight.Controls.Add(_btnMaximizar);
-            pnlChromeRight.Controls.Add(_btnMinimizar);
+            btnNueva.Click += BtnNueva_Click;
+            btnGuardar.Click += BtnGuardar_Click;
+            _btnCrear.Click += BtnCrear_Click;
+            btnEliminar.Click += BtnEliminar_Click;
 
             _pnlHeader.MouseDown += Header_MouseDown;
             lblTitulo.MouseDown += Header_MouseDown;
 
-            _pnlHeader.Controls.Add(pnlChromeRight);
-            _pnlHeader.Controls.Add(lblTitulo);
+            _cboPeriodo.SelectedIndexChanged += CboPeriodo_SelectedIndexChanged;
+            _dtpProximo.ValueChanged += (s, e) => ActualizarEstadoBotonCrear();
 
-            // --- Alerta ---
-            _pnlAlerta = new Panel
-            {
-                Dock = DockStyle.Top,
-                Height = 44,
-                BackColor = Color.FromArgb(254, 243, 199),
-                Padding = new Padding(16, 0, 8, 0),
-                Visible = false
-            };
-
-            _lblAlerta = new Label
-            {
-                Dock = DockStyle.Fill,
-                TextAlign = ContentAlignment.MiddleLeft,
-                Font = new Font("Segoe UI", 9F),
-                ForeColor = Color.FromArgb(120, 53, 15),
-                AutoSize = false
-            };
-
-            var btnDismiss = new Button
-            {
-                Text = "Dismiss",
-                Dock = DockStyle.Right,
-                Width = 80,
-                FlatStyle = FlatStyle.Flat,
-                BackColor = Color.FromArgb(254, 243, 199),
-                ForeColor = Color.FromArgb(120, 53, 15),
-                Font = new Font("Segoe UI", 8F, FontStyle.Bold),
-                Cursor = Cursors.Hand
-            };
-            btnDismiss.FlatAppearance.BorderSize = 0;
-            btnDismiss.Click += (s, e) => _pnlAlerta.Visible = false;
-
-            _pnlAlerta.Controls.Add(_lblAlerta);
-            _pnlAlerta.Controls.Add(btnDismiss);
-
-            // --- TabControl ---
-            var tabControl = new TabControl
-            {
-                Dock = DockStyle.Fill,
-                Font = new Font("Segoe UI", 9.5F),
-                Padding = new Point(16, 6)
-            };
-
-            // Tab 1: Schedules
-            var tabSchedules = new TabPage
-            {
-                Text = "📅  Schedules",
-                BackColor = Color.FromArgb(243, 244, 246),
-                Padding = new Padding(10)
-            };
-
-            var pnlCuerpo = new Panel
-            {
-                Dock = DockStyle.Fill,
-                BackColor = Color.FromArgb(243, 244, 246),
-                Padding = new Padding(10)
-            };
-
-            var pnlIzquierdo = new Panel
-            {
-                Dock = DockStyle.Left,
-                Width = 340,
-                BackColor = Color.White,
-                Padding = new Padding(8)
-            };
-
-            var btnNueva = new Button
-            {
-                Text = "+ New Schedule",
-                Dock = DockStyle.Top,
-                Height = 40,
-                Margin = new Padding(0, 0, 0, 8)
-            };
-            StyleButtonPrimary(btnNueva);
-            btnNueva.Click += BtnNueva_Click;
-
-            var pnlSep = new Panel
-            {
-                Dock = DockStyle.Top,
-                Height = 1,
-                BackColor = Color.FromArgb(229, 231, 235)
-            };
-
-            _dgvLista = new DataGridView
-            {
-                Dock = DockStyle.Fill,
-                ReadOnly = true,
-                MultiSelect = false,
-                SelectionMode = DataGridViewSelectionMode.FullRowSelect,
-                AllowUserToAddRows = false,
-                AllowUserToDeleteRows = false,
-                ScrollBars = ScrollBars.Both
-            };
-            StyleGrid(_dgvLista);
-            ConfigurarColumnasLista();
             _dgvLista.CellClick += DgvLista_CellClick;
             _dgvLista.CellPainting += DgvLista_CellPainting;
-
-            pnlIzquierdo.Controls.Add(_dgvLista);
-            pnlIzquierdo.Controls.Add(pnlSep);
-            pnlIzquierdo.Controls.Add(btnNueva);
-
-            var pnlDerecho = new Panel
-            {
-                Dock = DockStyle.Fill,
-                BackColor = Color.FromArgb(243, 244, 246),
-                Padding = new Padding(10, 0, 0, 0),
-                Visible = false
-            };
-            _pnlDerecho = pnlDerecho;
-
-            var pnlContexto = new Panel
-            {
-                Dock = DockStyle.Top,
-                Height = 38,
-                BackColor = Color.FromArgb(239, 246, 255),
-                Padding = new Padding(12, 0, 8, 0)
-            };
-
-            _lblTituloDetalle = new Label
-            {
-                Dock = DockStyle.Fill,
-                TextAlign = ContentAlignment.MiddleLeft,
-                Font = new Font("Segoe UI", 9.5F, FontStyle.Bold),
-                ForeColor = Color.FromArgb(29, 78, 216),
-                AutoSize = false
-            };
-
-            var lblIcono = new Label
-            {
-                Text = "",
-                Dock = DockStyle.Left,
-                Width = 24,
-                TextAlign = ContentAlignment.MiddleCenter,
-                Font = new Font("Segoe UI", 11F),
-                ForeColor = Color.FromArgb(29, 78, 216)
-            };
-
-            var cardDetalle = new ModernCardPanel
-            {
-                Dock = DockStyle.Top,
-                Height = 160,
-                Padding = new Padding(16)
-            };
-            ConstruirPanelDetalle(cardDetalle);
-
-            var cardUbicaciones = new ModernCardPanel
-            {
-                Dock = DockStyle.Fill,
-                Padding = new Padding(16)
-            };
-            ConstruirArbolUbicaciones(cardUbicaciones);
-
-            var pnlFooter = new Panel
-            {
-                Dock = DockStyle.Bottom,
-                Height = 56,
-                BackColor = Color.White,
-                Padding = new Padding(0, 8, 0, 0)
-            };
-
-            pnlContexto.Controls.Add(_lblTituloDetalle);
-            pnlContexto.Controls.Add(lblIcono);
-
-            var btnGuardar = new Button { Text = "💾  Save Schedule", Width = 160 };
-            StyleButtonPrimary(btnGuardar);
-            btnGuardar.Click += BtnGuardar_Click;
-            btnGuardar.Dock = DockStyle.Left;
-
-            _btnCrear = new Button { Text = "▶  Create Inventory", Width = 160 };
-            StyleButtonPrimary(_btnCrear);
-            _btnCrear.BackColor = Color.FromArgb(5, 150, 105);
-            _btnCrear.FlatAppearance.MouseOverBackColor = Color.FromArgb(4, 120, 87);
-            _btnCrear.FlatAppearance.MouseDownBackColor = Color.FromArgb(3, 90, 60);
-            _btnCrear.Enabled = false;
-            _btnCrear.Click += BtnCrear_Click;
-            _btnCrear.Dock = DockStyle.Left;
-
-            var btnEliminar = new Button { Text = "🗑  Delete", Width = 120 };
-            StyleButtonGhost(btnEliminar);
-            btnEliminar.Click += BtnEliminar_Click;
-            btnEliminar.Dock = DockStyle.Right;
-
-            pnlFooter.Controls.Add(btnEliminar);
-            pnlFooter.Controls.Add(_btnCrear);
-            pnlFooter.Controls.Add(btnGuardar);
-
-            pnlDerecho.Controls.Add(pnlFooter);
-            pnlDerecho.Controls.Add(cardUbicaciones);
-            pnlDerecho.Controls.Add(cardDetalle);
-            pnlDerecho.Controls.Add(pnlContexto);
-
-            pnlCuerpo.Controls.Add(pnlDerecho);
-            pnlCuerpo.Controls.Add(pnlIzquierdo);
-
-            tabSchedules.Controls.Add(pnlCuerpo);
-            tabControl.TabPages.Add(tabSchedules);
-
-            // Tab 2: Assign Periods
-            var tabPeriodos = new TabPage
-            {
-                Text = "🏷  Assign Periods",
-                BackColor = Color.FromArgb(243, 244, 246),
-                Padding = new Padding(10)
-            };
-            ConstruirTabPeriodos(tabPeriodos);
-            tabControl.TabPages.Add(tabPeriodos);
-
-            tabControl.SelectedIndexChanged += (s, e) =>
-            {
-                if (tabControl.SelectedIndex == 1 && _dgvAlmacenP.DataSource == null)
-                {
-                    var dt = _repoConfig.CargarAlmacenes();
-                    _dgvAlmacenP.DataSource = dt;
-                    ActualizarBadge(_dgvAlmacenP, dt.Rows.Count);
-                }
-            };
-
-            pnlRaiz.Controls.Add(tabControl);
-            pnlRaiz.Controls.Add(_pnlAlerta);
-            pnlRaiz.Controls.Add(_pnlHeader);
-
-            this.Resize += (s, e) =>
-            {
-                if (this.WindowState == FormWindowState.Maximized)
-                    this.Region = null;
-                else
-                    ApplyRoundedRegion(this, 10);
-            };
-        }
-
-        // ─────────────────────────────────────────────────────────────────
-        private void ConstruirPanelDetalle(Panel padre)
-        {
-            var lblTitulo = new Label
-            {
-                Text = "Schedule Details",
-                Font = new Font("Segoe UI", 10F, FontStyle.Bold),
-                ForeColor = Color.FromArgb(31, 41, 55),
-                Dock = DockStyle.Top,
-                Height = 24,
-                AutoSize = false
-            };
-
-            var tbl = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                ColumnCount = 4,
-                RowCount = 2,
-                BackColor = Color.White,
-                Padding = new Padding(0, 8, 0, 0)
-            };
-            tbl.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 130));
-            tbl.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 40));
-            tbl.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 130));
-            tbl.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 60));
-            tbl.RowStyles.Add(new RowStyle(SizeType.Absolute, 54));
-            tbl.RowStyles.Add(new RowStyle(SizeType.Absolute, 54));
-
-            tbl.Controls.Add(CrearLabel("Name:"), 0, 0);
-            _txtNombre = new TextBox { Dock = DockStyle.Fill, Margin = new Padding(0, 4, 8, 4) };
-            StyleControl(_txtNombre);
-            tbl.Controls.Add(_txtNombre, 1, 0);
-
-            tbl.Controls.Add(CrearLabel("Period:"), 2, 0);
-            _cboPeriodo = new ComboBox
-            {
-                Dock = DockStyle.Fill,
-                Margin = new Padding(0, 4, 8, 4),
-                DropDownStyle = ComboBoxStyle.DropDownList
-            };
-            StyleControl(_cboPeriodo);
-            _cboPeriodo.SelectedIndexChanged += CboPeriodo_SelectedIndexChanged;
-            tbl.Controls.Add(_cboPeriodo, 3, 0);
-
-            tbl.Controls.Add(CrearLabel("Color:"), 0, 1);
-            _cboColor = new ComboBox
-            {
-                Dock = DockStyle.Fill,
-                Margin = new Padding(0, 4, 8, 4),
-                DropDownStyle = ComboBoxStyle.DropDownList,
-                Enabled = false
-            };
-            StyleControl(_cboColor);
-            tbl.Controls.Add(_cboColor, 1, 1);
-
-            tbl.Controls.Add(CrearLabel("Next Inventory:"), 2, 1);
-            _dtpProximo = new DateTimePicker
-            {
-                Format = DateTimePickerFormat.Short,
-                Value = DateTime.Today.AddDays(365),
-                Dock = DockStyle.Fill,
-                Margin = new Padding(0, 4, 8, 4),
-                Font = new Font("Segoe UI", 10F)
-            };
-            _dtpProximo.ValueChanged += (s, e) => ActualizarEstadoBotonCrear();
-            tbl.Controls.Add(_dtpProximo, 3, 1);
-
-            padre.Controls.Add(tbl);
-            padre.Controls.Add(lblTitulo);
-        }
-
-        // ─────────────────────────────────────────────────────────────────
-        private void ConstruirArbolUbicaciones(Panel padre)
-        {
-            var lblTitulo = new Label
-            {
-                Text = "Locations",
-                Font = new Font("Segoe UI", 10F, FontStyle.Bold),
-                ForeColor = Color.FromArgb(31, 41, 55),
-                Dock = DockStyle.Top,
-                Height = 24,
-                AutoSize = false
-            };
-
-            var tbl = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                ColumnCount = 3,
-                RowCount = 1,
-                BackColor = Color.White,
-                Padding = new Padding(0, 8, 0, 0)
-            };
-            tbl.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.3F));
-            tbl.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.3F));
-            tbl.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.4F));
-            tbl.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-
-            _dgvAlmacen = new DataGridView();
-            var colAlmacen = ConstruirColumnaUbicacion("Warehouse", _dgvAlmacen, true, false);
             _dgvAlmacen.CellClick += DgvAlmacen_CellClick;
-            tbl.Controls.Add(colAlmacen, 0, 0);
-
-            _dgvArea = new DataGridView();
-            var colArea = ConstruirColumnaUbicacion("Area", _dgvArea, true, false);
-            _dgvArea.CellContentClick += DgvArea_CellContentClick;
             _dgvArea.CellClick += DgvArea_CellClick;
-            tbl.Controls.Add(colArea, 1, 0);
-
-            _dgvLocacion = new DataGridView();
-            var colLocacion = ConstruirColumnaUbicacion("Locations", _dgvLocacion, true, true);
+            _dgvArea.CellContentClick += DgvArea_CellContentClick;
+            _dgvLocacion.CellClick += DgvLocacion_CellClick;
             _dgvLocacion.CellContentClick += DgvLocacion_CellContentClick;
-            tbl.Controls.Add(colLocacion, 2, 0);
-
-            padre.Controls.Add(tbl);
-            padre.Controls.Add(lblTitulo);
-        }
-
-        // ─────────────────────────────────────────────────────────────────
-        private void ConstruirTabPeriodos(TabPage padre)
-        {
-            var pnl = new Panel
-            {
-                Dock = DockStyle.Fill,
-                BackColor = Color.FromArgb(243, 244, 246),
-                Padding = new Padding(10)
-            };
-
-            var lblTitulo = new Label
-            {
-                Text = "Assign a period to each location",
-                Font = new Font("Segoe UI", 10F, FontStyle.Bold),
-                ForeColor = Color.FromArgb(31, 41, 55),
-                Dock = DockStyle.Top,
-                Height = 30,
-                AutoSize = false
-            };
-
-            var card = new ModernCardPanel { Dock = DockStyle.Fill, Padding = new Padding(16) };
-
-            var lblCard = new Label
-            {
-                Text = "Locations",
-                Font = new Font("Segoe UI", 10F, FontStyle.Bold),
-                ForeColor = Color.FromArgb(31, 41, 55),
-                Dock = DockStyle.Top,
-                Height = 24,
-                AutoSize = false
-            };
-
-            var tbl = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                ColumnCount = 3,
-                RowCount = 1,
-                BackColor = Color.White,
-                Padding = new Padding(0, 8, 0, 0)
-            };
-            tbl.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.3F));
-            tbl.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.3F));
-            tbl.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.4F));
-            tbl.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-
-            _dgvAlmacenP = new DataGridView();
-            var colAlmacen = ConstruirColumnaUbicacion("Warehouse", _dgvAlmacenP, true, false);
             _dgvAlmacenP.CellClick += DgvAlmacenP_CellClick;
-            tbl.Controls.Add(colAlmacen, 0, 0);
-
-            _dgvAreaP = new DataGridView();
-            var colArea = ConstruirColumnaUbicacion("Area", _dgvAreaP, true, false);
             _dgvAreaP.CellClick += DgvAreaP_CellClick;
-            tbl.Controls.Add(colArea, 1, 0);
 
-            _dgvLocacionP = new DataGridView();
-            var colLocacion = ConstruirColumnaUbicacion("Locations", _dgvLocacionP, false, false);
-            tbl.Controls.Add(colLocacion, 2, 0);
+            _chkSelectAllLocaciones.CheckedChanged += ChkSelectAll_CheckedChanged;
 
+            txtBuscarAlmacen.GotFocus += (s, e) => PlaceholderGot(txtBuscarAlmacen);
+            txtBuscarAlmacen.LostFocus += (s, e) => PlaceholderLost(txtBuscarAlmacen);
+            txtBuscarAlmacen.TextChanged += (s, e) => FiltrarGrid(_dgvAlmacen, txtBuscarAlmacen.Text == "Search..." ? "" : txtBuscarAlmacen.Text);
+            txtBuscarArea.GotFocus += (s, e) => PlaceholderGot(txtBuscarArea);
+            txtBuscarArea.LostFocus += (s, e) => PlaceholderLost(txtBuscarArea);
+            txtBuscarArea.TextChanged += (s, e) => FiltrarGrid(_dgvArea, txtBuscarArea.Text == "Search..." ? "" : txtBuscarArea.Text);
+            txtBuscarLocacion.GotFocus += (s, e) => PlaceholderGot(txtBuscarLocacion);
+            txtBuscarLocacion.LostFocus += (s, e) => PlaceholderLost(txtBuscarLocacion);
+            txtBuscarLocacion.TextChanged += (s, e) => FiltrarGrid(_dgvLocacion, txtBuscarLocacion.Text == "Search..." ? "" : txtBuscarLocacion.Text);
+            txtBuscarAlmacenP.GotFocus += (s, e) => PlaceholderGot(txtBuscarAlmacenP);
+            txtBuscarAlmacenP.LostFocus += (s, e) => PlaceholderLost(txtBuscarAlmacenP);
+            txtBuscarAlmacenP.TextChanged += (s, e) => FiltrarGrid(_dgvAlmacenP, txtBuscarAlmacenP.Text == "Search..." ? "" : txtBuscarAlmacenP.Text);
+            txtBuscarAreaP.GotFocus += (s, e) => PlaceholderGot(txtBuscarAreaP);
+            txtBuscarAreaP.LostFocus += (s, e) => PlaceholderLost(txtBuscarAreaP);
+            txtBuscarAreaP.TextChanged += (s, e) => FiltrarGrid(_dgvAreaP, txtBuscarAreaP.Text == "Search..." ? "" : txtBuscarAreaP.Text);
+            txtBuscarLocacionP.GotFocus += (s, e) => PlaceholderGot(txtBuscarLocacionP);
+            txtBuscarLocacionP.LostFocus += (s, e) => PlaceholderLost(txtBuscarLocacionP);
+            txtBuscarLocacionP.TextChanged += (s, e) => FiltrarGrid(_dgvLocacionP, txtBuscarLocacionP.Text == "Search..." ? "" : txtBuscarLocacionP.Text);
 
-            card.Controls.Add(tbl);
-            card.Controls.Add(lblCard);
-            pnl.Controls.Add(card);
-            pnl.Controls.Add(lblTitulo);
-            padre.Controls.Add(pnl);
+            tabControl.SelectedIndexChanged += TabControl_SelectedIndexChanged;
+            this.Resize += Physical_Count_Config_Resize;
         }
 
-        // ─────────────────────────────────────────────────────────────────
-        private Panel ConstruirColumnaUbicacion(string titulo, DataGridView dgv,
-            bool conCheck, bool conSelectAll)
+        private void TabControl_SelectedIndexChanged(object sender, EventArgs e)
         {
-            var pnl = new Panel
+            if (tabControl.SelectedIndex == 1 && _dgvAlmacenP.DataSource == null)
             {
-                Dock = DockStyle.Fill,
-                BackColor = Color.White,
-                Padding = new Padding(4)
-            };
-
-            var pnlHeader = new Panel
-            {
-                Dock = DockStyle.Top,
-                Height = 32,
-                BackColor = Color.FromArgb(243, 244, 246)
-            };
-
-            var lblTitulo = new Label
-            {
-                Text = titulo,
-                Font = new Font("Segoe UI", 9F, FontStyle.Bold),
-                ForeColor = Color.FromArgb(31, 41, 55),
-                Dock = DockStyle.Fill,
-                TextAlign = ContentAlignment.MiddleLeft,
-                Padding = new Padding(4, 0, 0, 0)
-            };
-
-            var lblBadge = new Label
-            {
-                Text = "0",
-                Dock = DockStyle.Right,
-                Width = 40,
-                TextAlign = ContentAlignment.MiddleCenter,
-                Font = new Font("Segoe UI", 8F, FontStyle.Bold),
-                ForeColor = Color.FromArgb(37, 99, 235),
-                BackColor = Color.FromArgb(219, 234, 254)
-            };
-
-            // Tag siempre es Label — simple y consistente
-            dgv.Tag = lblBadge;
-
-            pnlHeader.Controls.Add(lblTitulo);
-            pnlHeader.Controls.Add(lblBadge);
-
-            var txtBuscar = new TextBox
-            {
-                Dock = DockStyle.Top,
-                Height = 28,
-                Font = new Font("Segoe UI", 9F),
-                ForeColor = Color.FromArgb(156, 163, 175),
-                Text = "Search..."
-            };
-            txtBuscar.GotFocus += (s, e) =>
-            {
-                if (txtBuscar.Text == "Search...")
-                { txtBuscar.Text = ""; txtBuscar.ForeColor = Color.FromArgb(17, 24, 39); }
-            };
-            txtBuscar.LostFocus += (s, e) =>
-            {
-                if (txtBuscar.Text == "")
-                { txtBuscar.Text = "Search..."; txtBuscar.ForeColor = Color.FromArgb(156, 163, 175); }
-            };
-            txtBuscar.TextChanged += (s, e) =>
-                FiltrarGrid(dgv, txtBuscar.Text == "Search..." ? "" : txtBuscar.Text);
-
-            ConfigurarGridUbicacion(dgv, conCheck);
-            dgv.Dock = DockStyle.Fill;
-            StyleGrid(dgv);
-
-            if (conSelectAll)
-            {
-                var pnlSelectAll = new Panel
-                {
-                    Dock = DockStyle.Top,
-                    Height = 30,
-                    BackColor = Color.FromArgb(249, 250, 251),
-                    Padding = new Padding(6, 0, 0, 0)
-                };
-
-                _chkSelectAllLocaciones = new CheckBox
-                {
-                    Text = "Select All",
-                    Font = new Font("Segoe UI", 9F),
-                    ForeColor = Color.FromArgb(31, 41, 55),
-                    Dock = DockStyle.Fill,
-                    TextAlign = ContentAlignment.MiddleLeft,
-                    Checked = false
-                };
-                _chkSelectAllLocaciones.CheckedChanged += ChkSelectAll_CheckedChanged;
-
-                pnlSelectAll.Controls.Add(_chkSelectAllLocaciones);
-
-                // Tag solo guarda el Label del badge
-                dgv.Tag = lblBadge;
-
-                pnl.Controls.Add(dgv);
-                pnl.Controls.Add(pnlSelectAll);
-                pnl.Controls.Add(txtBuscar);
-                pnl.Controls.Add(pnlHeader);
+                var dt = _repoConfig.CargarAlmacenes();
+                _dgvAlmacenP.DataSource = dt;
+                ActualizarBadge(_dgvAlmacenP, dt.Rows.Count);
             }
-            else
-            {
-                dgv.Tag = lblBadge;
-                pnl.Controls.Add(dgv);
-                pnl.Controls.Add(txtBuscar);
-                pnl.Controls.Add(pnlHeader);
-            }
-
-            return pnl;
         }
+
+        private void Physical_Count_Config_Resize(object sender, EventArgs e)
+        {
+            if (this.WindowState == FormWindowState.Maximized)
+                this.Region = null;
+            else
+                ApplyRoundedRegion(this, 10);
+        }
+
+        #endregion
+
+        // UI now initialized in Physical_Count_Config.Designer.cs
 
         // ─────────────────────────────────────────────────────────────────
         private void ConfigurarGridUbicacion(DataGridView dgv, bool conCheck)
@@ -1863,6 +1358,16 @@ namespace Persal._003_Physical_Counting_2
             catch { }
         }
 
+        private void PlaceholderGot(System.Windows.Forms.TextBox tb)
+        {
+            if (tb.Text == "Search...") { tb.Text = ""; tb.ForeColor = System.Drawing.Color.FromArgb(17, 24, 39); }
+        }
+
+        private void PlaceholderLost(System.Windows.Forms.TextBox tb)
+        {
+            if (tb.Text == "") { tb.Text = "Search..."; tb.ForeColor = System.Drawing.Color.FromArgb(156, 163, 175); }
+        }
+
         private Color ColorDesdeHex(string hex)
         {
             hex = hex.TrimStart('#');
@@ -2124,41 +1629,6 @@ namespace Persal._003_Physical_Counting_2
             if (e.Button != MouseButtons.Left) return;
             ReleaseCapture();
             SendMessage(this.Handle, 0xA1, 0x2, 0);
-        }
-
-        #endregion
-
-        #region MODERN CARD PANEL
-
-        private class ModernCardPanel : Panel
-        {
-            public int Radius { get; set; } = 10;
-            public Color BorderColor { get; set; } = Color.FromArgb(229, 231, 235);
-            public int BorderThickness { get; set; } = 1;
-
-            public ModernCardPanel()
-            {
-                this.DoubleBuffered = true;
-                this.BackColor = Color.White;
-            }
-
-            protected override void OnPaint(PaintEventArgs e)
-            {
-                base.OnPaint(e);
-                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-                var rect = new Rectangle(0, 0, this.Width - 1, this.Height - 1);
-                int d = Radius * 2;
-                using (var path = new GraphicsPath())
-                {
-                    path.AddArc(rect.X, rect.Y, d, d, 180, 90);
-                    path.AddArc(rect.Right - d, rect.Y, d, d, 270, 90);
-                    path.AddArc(rect.Right - d, rect.Bottom - d, d, d, 0, 90);
-                    path.AddArc(rect.X, rect.Bottom - d, d, d, 90, 90);
-                    path.CloseFigure();
-                    using (var pen = new Pen(BorderColor, BorderThickness))
-                        e.Graphics.DrawPath(pen, path);
-                }
-            }
         }
 
         #endregion
